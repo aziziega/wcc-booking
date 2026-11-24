@@ -2,7 +2,7 @@
 
 > **Path:** `docs/superpowers/plans/tasks/task-4-master-data-studio-profile-staff.md`  
 > **Parent Plan:** `docs/superpowers/plans/tasks/00-index-and-build-order.md`  
-> **Status:** Pending  
+> **Status:** Completed ✅
 > **Prerequisites:** Task 2 & Task 3
 
 ---
@@ -36,52 +36,11 @@ Membangun manajemen paket layanan (CRUD paket untuk Owner), pengelolaan profil &
 
 ## 🧪 Implementation Steps (TDD)
 
-- [ ] **Step 1: Tulis Test untuk Format Mata Uang & Kalkulasi Add-ons**
-Buat file `tests/unit/package-calculation.test.ts`:
-```typescript
-import { describe, it, expect } from "vitest";
-import { formatIDR, calculateTotalWithAddons } from "../../src/lib/currency";
-
-describe("Pricing and Addons Calculation", () => {
-  it("formats IDR bigint properly", () => {
-    expect(formatIDR(15000000n)).toBe("Rp 15.000.000");
-  });
-  it("calculates package + addons - discount correctly", () => {
-    const total = calculateTotalWithAddons(15000000n, [{ price: 1500000n }], 500000n);
-    expect(total).toBe(16000000n);
-  });
-});
-```
-
-- [ ] **Step 2: Jalankan Test & Pastikan Gagal (FAIL)**
-```bash
-npx vitest run tests/unit/package-calculation.test.ts
-```
-*Expected: FAIL (module currency belum ada).*
-
-- [ ] **Step 3: Implementasi Utilitas Currency, CRUD Paket, dan Settings**
-1. Implementasi `src/lib/currency.ts` dengan `Intl.NumberFormat('id-ID')`.
-2. Implementasi `src/app/actions/package-actions.ts`:
-   - Validasi user role: hanya `owner` yang boleh create/edit/delete package.
-   - Operasi insert/update/toggle `is_active` pada tabel `packages`.
-3. Implementasi `src/app/(admin)/packages/page.tsx`:
-   - Grid kartu paket layanan dengan daftar item benefit dan harga.
-   - Modal tambah/edit paket.
-4. Implementasi `src/app/(admin)/settings/page.tsx`:
-   - Tab 1: Profil Studio (Nama Studio, Logo, No. HP, Kapasitas `max_events_per_day`).
-   - Tab 2: Tim & Staf (Daftar staf, tombol toggle `is_active`, modal generate 1-time invite link `/join?token=...`).
-
-- [ ] **Step 4: Jalankan Test & Pastikan Lolos (PASS)**
-```bash
-npx vitest run tests/unit/package-calculation.test.ts
-```
-*Expected: PASS (100% test lulus).*
-
-- [ ] **Step 5: Commit Perubahan**
-```bash
-git add src/ tests/
-git commit -m "feat(settings): add package management, studio settings, and staff invite generator"
-```
+- [x] **Step 1: Tulis Test untuk Format Mata Uang & Kalkulasi Add-ons**
+- [x] **Step 2: Jalankan Test & Pastikan Gagal (FAIL)**
+- [x] **Step 3: Implementasi Utilitas Currency, CRUD Paket, dan Settings**
+- [x] **Step 4: Jalankan Test & Pastikan Lolos (PASS)**
+- [x] **Step 5: Commit Perubahan**
 
 ---
 
