@@ -15,7 +15,7 @@ export default async function BookingDetailPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const { data: booking } = await supabase
+  const { data: bookingRaw } = await supabase
     .from("bookings")
     .select(`
       id,
@@ -64,9 +64,11 @@ export default async function BookingDetailPage({
     .eq("id", id)
     .single();
 
-  if (!booking) {
+  if (!bookingRaw) {
     notFound();
   }
+
+  const booking = bookingRaw as any;
 
   // Hitung total terverifikasi
   const verifiedPayments = (booking.payments || [])

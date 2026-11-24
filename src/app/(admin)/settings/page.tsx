@@ -30,7 +30,13 @@ export default async function SettingsPage() {
       {/* Bagian 1: Pengaturan Profil Studio */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h3 className="font-bold text-slate-900 text-lg mb-4">Profil & Kapasitas Studio</h3>
-        <form action={updateStudioSettingsAction} className="space-y-4">
+        <form
+          action={async (formData: FormData) => {
+            "use server";
+            await updateStudioSettingsAction(formData);
+          }}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Nama Studio</label>
@@ -136,7 +142,10 @@ export default async function SettingsPage() {
                   <td className="px-4 py-3 text-right">
                     {staff.role !== "owner" && (
                       <form
-                        action={toggleStaffStatusAction.bind(null, staff.id, staff.is_active)}
+                        action={async () => {
+                          "use server";
+                          await toggleStaffStatusAction(staff.id, staff.is_active);
+                        }}
                         className="inline"
                       >
                         <button
@@ -157,7 +166,13 @@ export default async function SettingsPage() {
         {/* Form Undangan Staf Baru */}
         <div className="bg-slate-50 p-4 rounded-xl border border-slate-200">
           <h4 className="font-semibold text-slate-800 text-sm mb-3">Undang Staf Baru</h4>
-          <form action={createStaffInviteAction} className="flex flex-col md:flex-row gap-3">
+          <form
+            action={async (formData: FormData) => {
+              "use server";
+              await createStaffInviteAction(formData);
+            }}
+            className="flex flex-col md:flex-row gap-3"
+          >
             <input
               type="text"
               name="fullName"

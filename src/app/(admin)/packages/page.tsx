@@ -55,7 +55,12 @@ export default async function PackagesPage() {
             </div>
 
             <div className="mt-6 pt-4 border-t border-slate-100 flex justify-end">
-              <form action={togglePackageStatusAction.bind(null, pkg.id, pkg.is_active)}>
+              <form
+                action={async () => {
+                  "use server";
+                  await togglePackageStatusAction(pkg.id, pkg.is_active);
+                }}
+              >
                 <button
                   type="submit"
                   className="text-xs font-semibold text-slate-600 hover:text-slate-900"
@@ -71,7 +76,13 @@ export default async function PackagesPage() {
       {/* Form Tambah Paket */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm max-w-xl">
         <h3 className="font-bold text-slate-900 text-lg mb-4">Tambah Paket Baru</h3>
-        <form action={upsertPackageAction} className="space-y-4">
+        <form
+          action={async (formData: FormData) => {
+            "use server";
+            await upsertPackageAction(formData);
+          }}
+          className="space-y-4"
+        >
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1">Nama Paket</label>
             <input

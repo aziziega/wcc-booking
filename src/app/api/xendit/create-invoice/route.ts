@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Ambil detail booking, client, dan pembayaran yang sudah verified
-    const { data: booking, error: bookingErr } = await supabase
+    const { data: bookingData, error: bookingErr } = await supabase
       .from("bookings")
       .select(`
         id,
@@ -39,12 +39,14 @@ export async function POST(req: NextRequest) {
       .eq("id", bookingId)
       .single();
 
-    if (bookingErr || !booking) {
+    if (bookingErr || !bookingData) {
       return NextResponse.json(
         { error: "Booking tidak ditemukan." },
         { status: 404 }
       );
     }
+
+    const booking = bookingData as any;
 
     const clientName = `${booking.client?.bride_name} & ${booking.client?.groom_name}`;
     let invoiceAmount = 0;

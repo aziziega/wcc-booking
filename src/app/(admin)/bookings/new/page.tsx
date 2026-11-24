@@ -24,7 +24,13 @@ export default async function NewBookingPage() {
         </p>
       </div>
 
-      <form action={createInternalBookingAction} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
+      <form
+        action={async (formData: FormData) => {
+          "use server";
+          await createInternalBookingAction(formData);
+        }}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6"
+      >
         {/* Identitas Pasangan */}
         <div>
           <h3 className="font-semibold text-slate-900 text-sm border-b border-slate-100 pb-2 mb-3">

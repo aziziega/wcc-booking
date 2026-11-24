@@ -12,9 +12,9 @@ export function formatIDR(amount: bigint | number): string {
 export function calculateTotalWithAddons(
   basePrice: bigint,
   addons: Array<{ price: bigint }> = [],
-  discount: bigint = 0n
+  discount: bigint = BigInt(0)
 ): bigint {
-  const addonsTotal = addons.reduce((sum, item) => sum + BigInt(item.price), 0n);
+  const addonsTotal = addons.reduce((sum, item) => sum + BigInt(item.price), BigInt(0));
   const total = BigInt(basePrice) + addonsTotal - BigInt(discount);
-  return total < 0n ? 0n : total;
+  return total < BigInt(0) ? BigInt(0) : total;
 }
