@@ -4,6 +4,8 @@ import Link from "next/link";
 import { formatIDR } from "@/lib/currency";
 import { RescheduleModal } from "@/components/bookings/reschedule-modal";
 import { StatusSwitcher } from "@/components/bookings/status-switcher";
+import { CreateInvoiceButton } from "@/components/payments/create-invoice-button";
+import { ManualPaymentDialog } from "@/components/payments/manual-payment-dialog";
 
 export default async function BookingDetailPage({
   params,
@@ -253,6 +255,26 @@ export default async function BookingDetailPage({
                 <span>Sisa Tagihan</span>
                 <span className="font-bold text-red-600">{formatIDR(remainingBalance)}</span>
               </div>
+            </div>
+
+            {/* Aksi Pembayaran */}
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              {remainingBalance > BigInt(0) && (
+                <CreateInvoiceButton
+                  bookingId={booking.id}
+                  paymentType={verifiedPayments === BigInt(0) ? "dp" : "final"}
+                  amount={Number(remainingBalance)}
+                  label={
+                    verifiedPayments === BigInt(0)
+                      ? "⚡ Buat Invoice DP via Xendit"
+                      : `⚡ Buat Invoice Pelunasan (${formatIDR(remainingBalance)})`
+                  }
+                />
+              )}
+              <ManualPaymentDialog
+                bookingId={booking.id}
+                suggestedAmount={Number(remainingBalance)}
+              />
             </div>
 
             {/* Legal Notice */}

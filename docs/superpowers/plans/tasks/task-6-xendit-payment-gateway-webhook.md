@@ -2,7 +2,7 @@
 
 > **Path:** `docs/superpowers/plans/tasks/task-6-xendit-payment-gateway-webhook.md`  
 > **Parent Plan:** `docs/superpowers/plans/tasks/00-index-and-build-order.md`  
-> **Status:** Pending  
+> **Status:** Completed ✅  
 > **Prerequisites:** Task 2 & Task 5
 
 ---
