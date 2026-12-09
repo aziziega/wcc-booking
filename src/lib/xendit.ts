@@ -1,13 +1,9 @@
-/**
- * Modul Integrasi Xendit Invoice API v2 & Webhook Guard
- */
-
 export interface CreateInvoiceParams {
   externalId: string;
   amount: number;
   payerEmail?: string;
   description: string;
-  invoiceDuration?: number; // dalam detik (default: 1800s / 30 menit)
+  invoiceDuration?: number;
   successRedirectUrl?: string;
   failureRedirectUrl?: string;
 }
@@ -19,9 +15,6 @@ export interface XenditInvoiceResponse {
   expiryDate: string;
 }
 
-/**
- * Validasi token header x-callback-token dari webhook Xendit
- */
 export function verifyWebhookToken(
   headerToken: string | null | undefined,
   secretToken: string
@@ -30,20 +23,16 @@ export function verifyWebhookToken(
   return headerToken.trim() === secretToken.trim();
 }
 
-/**
- * Idempotency check: pastikan webhook belum pernah diproses
- */
 export function shouldProcessWebhook(
   currentStatus: string,
   incomingStatus: string
 ): boolean {
+  const normalizedIncoming = incomingStatus.toUpperCase();
   if (currentStatus === "verified") return false;
-  return incomingStatus.toUpperCase() === "PAID";
+  if (currentStatus === "expired" && normalizedIncoming === "EXPIRED") return false;
+  return normalizedIncoming === "PAID" || normalizedIncoming === "EXPIRED";
 }
 
-/**
- * Memanggil API Xendit untuk membuat invoice pembayaran (DP / Pelunasan)
- */
 export async function createXenditInvoice(
   params: CreateInvoiceParams
 ): Promise<XenditInvoiceResponse> {
@@ -65,7 +54,7 @@ export async function createXenditInvoice(
       amount: params.amount,
       payer_email: params.payerEmail || undefined,
       description: params.description,
-      invoice_duration: params.invoiceDuration ?? 1800, // 30 menit holding lock
+      invoice_duration: params.invoiceDuration ?? 1800,
       success_redirect_url: params.successRedirectUrl || undefined,
       failure_redirect_url: params.failureRedirectUrl || undefined,
     }),

@@ -3,22 +3,21 @@ import { verifyWebhookToken, shouldProcessWebhook } from "../../src/lib/xendit";
 
 describe("Xendit Webhook Security", () => {
   it("rejects webhook if x-callback-token does not match", () => {
-    const isValid = verifyWebhookToken("invalid-token", "correct-secret-token");
-    expect(isValid).toBe(false);
+    expect(verifyWebhookToken("invalid-token", "correct-secret-token")).toBe(false);
   });
 
   it("accepts valid token", () => {
-    const isValid = verifyWebhookToken("correct-secret-token", "correct-secret-token");
-    expect(isValid).toBe(true);
+    expect(verifyWebhookToken("correct-secret-token", "correct-secret-token")).toBe(true);
   });
 
   it("skips processing if payment is already verified (idempotency)", () => {
-    const shouldProcess = shouldProcessWebhook("verified", "PAID");
-    expect(shouldProcess).toBe(false);
+    expect(shouldProcessWebhook("verified", "PAID")).toBe(false);
+    expect(shouldProcessWebhook("verified", "EXPIRED")).toBe(false);
   });
 
-  it("allows processing if payment is still pending and incoming status is PAID", () => {
-    const shouldProcess = shouldProcessWebhook("pending", "PAID");
-    expect(shouldProcess).toBe(true);
+  it("allows processing PAID or EXPIRED when payment is pending", () => {
+    expect(shouldProcessWebhook("pending", "PAID")).toBe(true);
+    expect(shouldProcessWebhook("pending", "EXPIRED")).toBe(true);
+    expect(shouldProcessWebhook("expired", "EXPIRED")).toBe(false);
   });
 });

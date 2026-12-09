@@ -12,9 +12,10 @@ export async function recordManualPaymentAction(formData: FormData) {
     | "dp"
     | "installment"
     | "final";
-  const paymentMethod = formData.get("paymentMethod")?.toString() || "BCA Transfer";
+  const paymentMethod = formData.get("paymentMethod")?.toString() || "Transfer Bank";
   const notes = formData.get("notes")?.toString() || "";
   const proofFile = formData.get("proof") as File | null;
+  const verifyImmediately = formData.get("verifyImmediately")?.toString() !== "false";
 
   if (!bookingId || !amountRaw || Number(amountRaw) <= 0) {
     return { success: false, error: "Nominal pembayaran tidak valid." };
@@ -22,7 +23,6 @@ export async function recordManualPaymentAction(formData: FormData) {
 
   let proofUrl: string | null = null;
 
-  // Jika ada file bukti transfer diunggah
   if (proofFile && proofFile.size > 0) {
     const fileExt = proofFile.name.split(".").pop();
     const fileName = `${bookingId}/${Date.now()}.${fileExt}`;
@@ -45,7 +45,8 @@ export async function recordManualPaymentAction(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Simpan record pembayaran manual
+  const status = verifyImmediately ? "verified" : "pending";
+
   const { data: payment, error: payErr } = await supabase
     .from("payments")
     .insert([
@@ -55,10 +56,10 @@ export async function recordManualPaymentAction(formData: FormData) {
         payment_type: paymentType,
         payment_method: paymentMethod,
         source: "manual",
-        status: "verified", // Verifikasi langsung karena diinput oleh tim studio
+        status,
         proof_url: proofUrl,
-        verified_by: user?.id || null,
-        paid_at: new Date().toISOString(),
+        verified_by: verifyImmediately ? user?.id || null : null,
+        paid_at: verifyImmediately ? new Date().toISOString() : null,
         notes: notes || null,
       },
     ])
@@ -69,7 +70,54 @@ export async function recordManualPaymentAction(formData: FormData) {
     return { success: false, error: "Gagal menyimpan pembayaran: " + payErr?.message };
   }
 
-  // Jika ini DP dan status booking masih inquiry -> ubah jadi confirmed
+  if (verifyImmediately) {
+    await confirmBookingIfInquiry(supabase, bookingId);
+  }
+
+  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath("/bookings");
+  revalidatePath("/calendar");
+  revalidatePath("/dashboard");
+
+  return { success: true };
+}
+
+export async function updateManualPaymentStatusAction(
+  paymentId: string,
+  bookingId: string,
+  newStatus: "verified" | "rejected"
+) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { error } = await supabase
+    .from("payments")
+    .update({
+      status: newStatus,
+      verified_by: user?.id || null,
+      paid_at: newStatus === "verified" ? new Date().toISOString() : null,
+    })
+    .eq("id", paymentId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  if (newStatus === "verified") {
+    await confirmBookingIfInquiry(supabase, bookingId);
+  }
+
+  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath("/bookings");
+  revalidatePath("/calendar");
+  revalidatePath("/dashboard");
+
+  return { success: true };
+}
+
+async function confirmBookingIfInquiry(supabase: any, bookingId: string) {
   const { data: booking } = await supabase
     .from("bookings")
     .select("status")
@@ -86,11 +134,4 @@ export async function recordManualPaymentAction(formData: FormData) {
       })
       .eq("id", bookingId);
   }
-
-  revalidatePath(`/bookings/${bookingId}`);
-  revalidatePath("/bookings");
-  revalidatePath("/calendar");
-  revalidatePath("/dashboard");
-
-  return { success: true };
 }

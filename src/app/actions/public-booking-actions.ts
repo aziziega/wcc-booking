@@ -2,7 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publicBookingSchema, PublicBookingInput } from "@/lib/schemas/public-booking";
-import { isSlotAvailable } from "@/lib/booking-rules";
+import { ADDON_PRESETS, calculateDefaultDp, isSlotAvailable } from "@/lib/booking-rules";
 import { createXenditInvoice } from "@/lib/xendit";
 import { calculateTotalWithAddons } from "@/lib/currency";
 
@@ -18,11 +18,17 @@ export async function submitPublicBookingAction(rawInput: unknown) {
   const data: PublicBookingInput = parsed.data;
   const admin = createAdminClient();
 
-  // 1. Cek Kapasitas Slot Tanggal
-  const { data: business } = await admin
+  const { data: business, error: busErr } = await admin
     .from("business_info")
-    .select("max_events_per_day, dp_percentage, default_dp_amount, studio_name")
+    .select("name, max_events_per_day")
     .single();
+
+  if (busErr) {
+    return {
+      success: false,
+      error: "Sistem database studio belum terhubung. Hubungi admin studio via WhatsApp.",
+    };
+  }
 
   const maxEvents = business?.max_events_per_day || 2;
 
@@ -48,33 +54,27 @@ export async function submitPublicBookingAction(rawInput: unknown) {
   if (!available) {
     return {
       success: false,
-      error: `Mohon maaf, slot untuk tanggal ${data.eventDate} sudah penuh (${maxEvents} event). Silakan pilih tanggal lain atau hubungi tim studio via WhatsApp.`,
+      error: `Slot untuk tanggal ${data.eventDate} sudah penuh (${maxEvents} acara). Silakan pilih tanggal lain.`,
     };
   }
 
-  // 2. Ambil Info Paket Terpilih
   const { data: pkg, error: pkgErr } = await admin
     .from("packages")
-    .select("*")
+    .select("id, name, price, is_active")
     .eq("id", data.packageId)
     .single();
 
-  if (pkgErr || !pkg) {
-    return { success: false, error: "Paket layanan yang dipilih tidak valid." };
+  if (pkgErr || !pkg || !pkg.is_active) {
+    return { success: false, error: "Paket layanan yang dipilih tidak tersedia." };
   }
 
-  const basePrice = BigInt(pkg.price);
-  const totalPrice = calculateTotalWithAddons(basePrice, []);
-  
-  // Hitung DP: default 30% atau minimum 2jt
-  let dpAmount = 2000000;
-  if (business?.default_dp_amount && business.default_dp_amount > 0) {
-    dpAmount = Number(business.default_dp_amount);
-  } else if (business?.dp_percentage) {
-    dpAmount = Math.round((Number(totalPrice) * business.dp_percentage) / 100);
-  }
+  const selectedAddons = ADDON_PRESETS.filter((item) => data.addonIds.includes(item.id));
+  const totalPrice = calculateTotalWithAddons(
+    BigInt(pkg.price),
+    selectedAddons.map((a) => ({ price: BigInt(a.price) }))
+  );
+  const dpAmount = calculateDefaultDp(Number(totalPrice));
 
-  // 3. Simpan Klien
   const { data: client, error: clientErr } = await admin
     .from("clients")
     .insert([
@@ -96,7 +96,6 @@ export async function submitPublicBookingAction(rawInput: unknown) {
     return { success: false, error: "Gagal menyimpan data pengantin: " + clientErr?.message };
   }
 
-  // 4. Buat Reservasi Booking dengan 30 menit holding lock
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
   const { data: booking, error: bookingErr } = await admin
@@ -117,6 +116,7 @@ export async function submitPublicBookingAction(rawInput: unknown) {
         total_price: Number(totalPrice),
         dp_amount: dpAmount,
         discount_amount: 0,
+        addons: selectedAddons.map((a) => ({ name: a.name, price: a.price })),
         holding_expires_at: expiresAt,
       },
     ])
@@ -127,8 +127,7 @@ export async function submitPublicBookingAction(rawInput: unknown) {
     return { success: false, error: "Gagal membuat reservasi: " + bookingErr?.message };
   }
 
-  // 5. Buat Xendit Invoice DP
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const externalId = `WCC-${booking.id.slice(0, 8)}-DP-${Date.now()}`;
 
   let invoiceUrl = "";
@@ -138,14 +137,13 @@ export async function submitPublicBookingAction(rawInput: unknown) {
       amount: dpAmount,
       payerEmail: data.email || undefined,
       description: `DP Booking WCC - ${data.brideName} & ${data.groomName} (${data.eventDate})`,
-      invoiceDuration: 1800, // 30 Menit
+      invoiceDuration: 1800,
       successRedirectUrl: `${baseUrl}/booking/success?bookingId=${booking.id}`,
       failureRedirectUrl: `${baseUrl}/booking?failed=true`,
     });
 
     invoiceUrl = invoice.invoiceUrl;
 
-    // Catat record payment pending
     await admin.from("payments").insert([
       {
         booking_id: booking.id,
@@ -159,7 +157,6 @@ export async function submitPublicBookingAction(rawInput: unknown) {
       },
     ]);
   } catch (err: any) {
-    // Jika Xendit API gagal (misal API key dummy lokal), tetap kembalikan bookingId
     console.error("Xendit Invoice Creation Failed:", err.message);
     invoiceUrl = `${baseUrl}/booking/success?bookingId=${booking.id}&manual=true`;
   }

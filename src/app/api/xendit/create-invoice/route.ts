@@ -16,7 +16,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Ambil detail booking, client, dan pembayaran yang sudah verified
     const { data: bookingData, error: bookingErr } = await supabase
       .from("bookings")
       .select(`
@@ -47,7 +46,6 @@ export async function POST(req: NextRequest) {
     }
 
     const booking = bookingData as any;
-
     const clientName = `${booking.client?.bride_name} & ${booking.client?.groom_name}`;
     let invoiceAmount = 0;
     let description = "";
@@ -56,11 +54,10 @@ export async function POST(req: NextRequest) {
       invoiceAmount = customAmount || booking.dp_amount || 2000000;
       description = `DP Booking WCC - ${clientName} (${booking.event_date})`;
     } else if (paymentType === "final") {
-      // Hitung sisa tagihan: total - verified
       const verifiedTotal = (booking.payments || [])
         .filter((p: any) => p.status === "verified")
         .reduce((sum: number, p: any) => sum + Number(p.amount), 0);
-      
+
       const remaining = Number(booking.total_price) - verifiedTotal;
       if (remaining <= 0) {
         return NextResponse.json(
@@ -83,20 +80,18 @@ export async function POST(req: NextRequest) {
     }
 
     const externalId = `WCC-${booking.id.slice(0, 8)}-${paymentType}-${Date.now()}`;
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-    // Panggil Xendit Invoice API
     const invoice = await createXenditInvoice({
       externalId,
       amount: invoiceAmount,
       payerEmail: booking.client?.email || undefined,
       description,
-      invoiceDuration: 1800, // 30 Menit holding window
+      invoiceDuration: 1800,
       successRedirectUrl: `${baseUrl}/booking/success?bookingId=${booking.id}`,
-      failureRedirectUrl: `${baseUrl}/bookings/${booking.id}`,
+      failureRedirectUrl: `${baseUrl}/bookings/${booking.id}?payment=failed`,
     });
 
-    // Gunakan admin client untuk insert payment record & update holding
     const admin = createAdminClient();
 
     const { error: payErr } = await admin.from("payments").insert([
@@ -119,7 +114,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Set holding timer 30 menit jika status masih inquiry / booking DP
     if (paymentType === "dp" && booking.status === "inquiry") {
       const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
       await admin

@@ -1,12 +1,13 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { isSlotAvailable } from "@/lib/booking-rules";
+import { ADDON_PRESETS, isSlotAvailable } from "@/lib/booking-rules";
 import { revalidatePath } from "next/cache";
 
 export async function createInternalBookingAction(formData: FormData) {
   const supabase = await createClient();
 
+  const existingClientId = formData.get("existingClientId")?.toString().trim();
   const brideName = formData.get("brideName")?.toString().trim();
   const groomName = formData.get("groomName")?.toString().trim();
   const phone = formData.get("phone")?.toString().trim();
@@ -29,17 +30,30 @@ export async function createInternalBookingAction(formData: FormData) {
   const picPhone = formData.get("picPhone")?.toString().trim();
   const contentPreferences = formData.get("contentPreferences")?.toString().trim();
 
+  const addonIds = formData.getAll("addonIds").map((v) => v.toString());
+  const selectedAddons = ADDON_PRESETS.filter((a) => addonIds.includes(a.id)).map((a) => ({
+    name: a.name,
+    price: a.price,
+  }));
+
   const totalPriceRaw = formData.get("totalPrice")?.toString().replace(/\D/g, "");
   const dpAmountRaw = formData.get("dpAmount")?.toString().replace(/\D/g, "") || "0";
   const discountAmountRaw = formData.get("discountAmount")?.toString().replace(/\D/g, "") || "0";
   const notes = formData.get("notes")?.toString().trim();
+  const bypassWarning = formData.get("bypassWarning")?.toString() === "true";
 
-  if (!brideName || !groomName || !phone || !eventDate || !totalPriceRaw) {
-    return { success: false, error: "Data pengantin, no. HP, tanggal, dan harga wajib diisi." };
+  if (!eventDate || !totalPriceRaw) {
+    return { success: false, error: "Tanggal acara dan total biaya wajib diisi." };
   }
 
-  // 1. Cek slot availability
-  const { data: business } = await supabase.from("business_info").select("max_events_per_day").single();
+  if (!existingClientId && (!brideName || !groomName || !phone)) {
+    return { success: false, error: "Pilih klien yang sudah ada atau isi data pengantin baru." };
+  }
+
+  const { data: business } = await supabase
+    .from("business_info")
+    .select("max_events_per_day")
+    .single();
   const maxEvents = business?.max_events_per_day || 2;
 
   const { count: confirmedCount } = await supabase
@@ -61,33 +75,39 @@ export async function createInternalBookingAction(formData: FormData) {
     maxEventsPerDay: maxEvents,
   });
 
-  if (!available) {
-    return { success: false, error: `Kapasitas slot untuk tanggal ${eventDate} sudah penuh (${maxEvents} event).` };
+  if (!available && !bypassWarning) {
+    return {
+      success: false,
+      needsWarningConfirm: true,
+      error: `Kapasitas tim untuk tanggal ${eventDate} sudah mencapai batas (${maxEvents} event). Centang konfirmasi lanjutkan jika tim mencukupi.`,
+    };
   }
 
-  // 2. Insert Client
-  const { data: client, error: clientError } = await supabase
-    .from("clients")
-    .insert([
-      {
-        bride_name: brideName,
-        groom_name: groomName,
-        phone,
-        email: email || null,
-        bride_instagram: brideIg || null,
-        groom_instagram: groomIg || null,
-        wedding_date: eventDate,
-        address: location || null,
-      },
-    ])
-    .select("id")
-    .single();
+  let clientId = existingClientId;
+  if (!clientId) {
+    const { data: client, error: clientError } = await supabase
+      .from("clients")
+      .insert([
+        {
+          bride_name: brideName!,
+          groom_name: groomName!,
+          phone: phone!,
+          email: email || null,
+          bride_instagram: brideIg || null,
+          groom_instagram: groomIg || null,
+          wedding_date: eventDate,
+          address: location || null,
+        },
+      ])
+      .select("id")
+      .single();
 
-  if (clientError || !client) {
-    return { success: false, error: clientError?.message || "Gagal menyimpan data pengantin." };
+    if (clientError || !client) {
+      return { success: false, error: clientError?.message || "Gagal menyimpan data pengantin." };
+    }
+    clientId = client.id;
   }
 
-  // 3. Insert Booking
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -96,7 +116,7 @@ export async function createInternalBookingAction(formData: FormData) {
     .from("bookings")
     .insert([
       {
-        client_id: client.id,
+        client_id: clientId,
         package_id: packageId || null,
         event_date: eventDate,
         event_time: eventTime || null,
@@ -110,6 +130,7 @@ export async function createInternalBookingAction(formData: FormData) {
         total_price: Number(totalPriceRaw),
         dp_amount: Number(dpAmountRaw),
         discount_amount: Number(discountAmountRaw),
+        addons: selectedAddons,
         notes: notes || null,
         created_by: user?.id || null,
       },
@@ -123,7 +144,63 @@ export async function createInternalBookingAction(formData: FormData) {
 
   revalidatePath("/bookings");
   revalidatePath("/calendar");
+  revalidatePath("/dashboard");
   return { success: true, bookingId: booking.id };
+}
+
+export async function updateBookingAction(bookingId: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const packageId = formData.get("packageId")?.toString();
+  const eventDate = formData.get("eventDate")?.toString();
+  const eventTime = formData.get("eventTime")?.toString();
+  const eventType = (formData.get("eventType")?.toString() || "full_day") as
+    | "akad"
+    | "resepsi"
+    | "lamaran"
+    | "full_day"
+    | "other";
+  const location = formData.get("location")?.toString().trim();
+  const venueName = formData.get("venueName")?.toString().trim();
+  const picName = formData.get("picName")?.toString().trim();
+  const picPhone = formData.get("picPhone")?.toString().trim();
+  const contentPreferences = formData.get("contentPreferences")?.toString().trim();
+  const totalPriceRaw = formData.get("totalPrice")?.toString().replace(/\D/g, "");
+  const discountAmountRaw = formData.get("discountAmount")?.toString().replace(/\D/g, "") || "0";
+  const notes = formData.get("notes")?.toString().trim();
+
+  if (!eventDate || !totalPriceRaw) {
+    return { success: false, error: "Tanggal acara dan total biaya wajib diisi." };
+  }
+
+  const { error } = await supabase
+    .from("bookings")
+    .update({
+      package_id: packageId || null,
+      event_date: eventDate,
+      event_time: eventTime || null,
+      event_type: eventType,
+      location: location || null,
+      venue_name: venueName || null,
+      pic_name: picName || null,
+      pic_phone: picPhone || null,
+      content_preferences: contentPreferences || null,
+      total_price: Number(totalPriceRaw),
+      discount_amount: Number(discountAmountRaw),
+      notes: notes || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", bookingId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  revalidatePath(`/bookings/${bookingId}`);
+  revalidatePath("/bookings");
+  revalidatePath("/calendar");
+  revalidatePath("/dashboard");
+  return { success: true };
 }
 
 export async function updateBookingStatusAction(bookingId: string, status: string) {
@@ -140,6 +217,7 @@ export async function updateBookingStatusAction(bookingId: string, status: strin
   revalidatePath(`/bookings/${bookingId}`);
   revalidatePath("/bookings");
   revalidatePath("/calendar");
+  revalidatePath("/dashboard");
   return { success: true };
 }
 
@@ -150,8 +228,10 @@ export async function rescheduleBookingAction(bookingId: string, newDate: string
     return { success: false, error: "Pilih tanggal baru untuk reschedule." };
   }
 
-  // Cek ketersediaan di tanggal baru
-  const { data: business } = await supabase.from("business_info").select("max_events_per_day").single();
+  const { data: business } = await supabase
+    .from("business_info")
+    .select("max_events_per_day")
+    .single();
   const maxEvents = business?.max_events_per_day || 2;
 
   const { count: confirmedCount } = await supabase

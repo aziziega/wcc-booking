@@ -7,7 +7,6 @@ export async function POST(req: NextRequest) {
     const callbackToken = req.headers.get("x-callback-token");
     const secretToken = process.env.XENDIT_CALLBACK_TOKEN || "";
 
-    // 1. Verifikasi callback token
     if (!verifyWebhookToken(callbackToken, secretToken)) {
       return NextResponse.json(
         { error: "Unauthorized: Invalid x-callback-token" },
@@ -23,16 +22,15 @@ export async function POST(req: NextRequest) {
       payment_method: paymentMethod,
     } = payload;
 
-    if (!externalId) {
+    if (!externalId || !incomingStatus) {
       return NextResponse.json(
-        { error: "external_id missing from webhook payload" },
+        { error: "external_id or status missing from webhook payload" },
         { status: 400 }
       );
     }
 
     const admin = createAdminClient();
 
-    // 2. Ambil payment berdasarkan xendit_external_id
     const { data: payment, error: fetchErr } = await admin
       .from("payments")
       .select("id, booking_id, status, payment_type, amount")
@@ -40,22 +38,44 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (fetchErr || !payment) {
-      // Return 200 agar Xendit tidak terus melakukan retry jika invoice tidak dikenali
+      // Return 200 so Xendit does not retry unrecognized external_id invoices
       return NextResponse.json({
         received: true,
         message: "Payment record not found for external_id: " + externalId,
       });
     }
 
-    // 3. Cek Idempotency
     if (!shouldProcessWebhook(payment.status, incomingStatus)) {
       return NextResponse.json({
         received: true,
-        message: "Webhook ignored: already verified or status is not PAID",
+        message: "Webhook ignored: idempotent duplicate or unsupported status",
       });
     }
 
-    // 4. Update status payment menjadi verified
+    const normalizedIncoming = incomingStatus.toUpperCase();
+
+    if (normalizedIncoming === "EXPIRED") {
+      await admin
+        .from("payments")
+        .update({ status: "expired" })
+        .eq("id", payment.id);
+
+      // Release 30-minute holding lock when DP invoice expires
+      await admin
+        .from("bookings")
+        .update({
+          holding_expires_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", payment.booking_id)
+        .eq("status", "inquiry");
+
+      return NextResponse.json({
+        success: true,
+        message: "Invoice marked expired and slot hold released",
+      });
+    }
+
     const { error: updatePayErr } = await admin
       .from("payments")
       .update({
@@ -72,7 +92,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Update status booking menjadi confirmed jika ini DP dan booking masih inquiry
     const { data: booking } = await admin
       .from("bookings")
       .select("id, status")
@@ -84,7 +103,7 @@ export async function POST(req: NextRequest) {
         .from("bookings")
         .update({
           status: "confirmed",
-          holding_expires_at: null, // Clear holding lock
+          holding_expires_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq("id", booking.id);

@@ -1,16 +1,33 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { createServerClient } from "@supabase/ssr";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { evaluateAuthRouteAccess } from "@/lib/auth/setup-guard";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/calendar", "/bookings", "/packages", "/settings", "/clients"];
+function isMockSupabaseConfigured(): boolean {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  return !url || url.includes("mock.supabase.co");
+}
 
 export async function middleware(request: NextRequest) {
-  const { pathname, searchParams } = request.nextUrl;
+  const { pathname } = request.nextUrl;
 
-  // 1. Jalankan update session cookie
+  if (isMockSupabaseConfigured()) {
+    const response = NextResponse.next({ request });
+    const isProtected = ["/dashboard", "/calendar", "/bookings", "/clients", "/packages", "/settings"].some(
+      (prefix) => pathname.startsWith(prefix)
+    );
+    if (isProtected) {
+      const redirectUrl = new URL("/login", request.url);
+      redirectUrl.searchParams.set("redirect", pathname);
+      redirectUrl.searchParams.set("error", "unconfigured");
+      return NextResponse.redirect(redirectUrl);
+    }
+    return response;
+  }
+
   let response = await updateSession(request);
 
-  // 2. Cek session auth user
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -20,9 +37,7 @@ export async function middleware(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet: { name: string; value: string; options?: any }[]) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
           response = NextResponse.next({ request });
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, options)
@@ -36,20 +51,45 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Cek rute terproteksi admin/owner
-  const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  let ownerCount: number | null = null;
+  let isActiveUser = true;
 
-  if (isProtected) {
-    if (!user) {
-      const redirectUrl = new URL("/login", request.url);
-      redirectUrl.searchParams.set("redirect", pathname);
-      return NextResponse.redirect(redirectUrl);
+  try {
+    const admin = createAdminClient();
+    const { count } = await admin
+      .from("profiles")
+      .select("*", { count: "exact", head: true })
+      .eq("role", "owner");
+    ownerCount = count ?? 0;
+
+    if (user) {
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("is_active")
+        .eq("id", user.id)
+        .single();
+      if (profile && profile.is_active === false) {
+        isActiveUser = false;
+      }
     }
+  } catch {
+    ownerCount = null;
   }
 
-  // Jika sudah login dan membuka /login atau /setup, alihkan ke /dashboard
-  if (user && (pathname === "/login" || pathname === "/setup")) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
+  const guard = evaluateAuthRouteAccess({
+    pathname,
+    isAuthenticated: Boolean(user),
+    ownerCount,
+    isActiveUser,
+  });
+
+  if (guard.action === "signout_redirect" && guard.destination) {
+    await supabase.auth.signOut();
+    return NextResponse.redirect(new URL(guard.destination, request.url));
+  }
+
+  if (guard.action === "redirect" && guard.destination) {
+    return NextResponse.redirect(new URL(guard.destination, request.url));
   }
 
   return response;

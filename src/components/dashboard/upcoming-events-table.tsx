@@ -24,33 +24,33 @@ interface UpcomingEvent {
 
 export function UpcomingEventsTable({ events }: { events: UpcomingEvent[] }) {
   const statusColors: Record<string, string> = {
-    inquiry: "bg-yellow-100 text-yellow-800",
-    confirmed: "bg-green-100 text-green-800",
-    in_progress: "bg-orange-100 text-orange-800",
-    done: "bg-blue-100 text-blue-800",
-    cancelled: "bg-red-100 text-red-800",
+    inquiry: "bg-amber-100 text-amber-900",
+    confirmed: "bg-emerald-100 text-emerald-900",
+    in_progress: "bg-orange-100 text-orange-900",
+    done: "bg-sky-100 text-sky-900",
+    cancelled: "bg-red-100 text-red-900",
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+    <div className="rounded-xl border border-stone-200 bg-white p-6 space-y-4">
+      <div className="flex items-center justify-between border-b border-stone-100 pb-3">
         <div>
-          <h3 className="text-base font-bold text-slate-900">Agenda Event Mendatang</h3>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base font-semibold text-stone-900">Agenda Event Mendatang</h2>
+          <p className="text-xs text-stone-600">
             Jadwal peliputan pernikahan terdekat yang perlu dipersiapkan tim lapangan.
           </p>
         </div>
         <Link
           href="/bookings"
-          className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+          className="text-xs font-semibold text-rose-700 hover:underline py-1"
         >
-          Lihat Semua →
+          Lihat Semua
         </Link>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-100">
+        <table className="w-full text-left text-xs min-w-[600px]">
+          <thead className="bg-stone-50 text-stone-700 font-semibold border-b border-stone-200">
             <tr>
               <th className="px-3 py-2.5">Tanggal</th>
               <th className="px-3 py-2.5">Nama Pasangan</th>
@@ -60,11 +60,11 @@ export function UpcomingEventsTable({ events }: { events: UpcomingEvent[] }) {
               <th className="px-3 py-2.5 text-right">Aksi</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-stone-100">
             {events.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-3 py-6 text-center text-slate-400">
-                  Tidak ada event mendatang dalam waktu dekat.
+                <td colSpan={6} className="px-3 py-8 text-center text-stone-600">
+                  Belum ada event mendatang dalam waktu dekat.
                 </td>
               </tr>
             ) : (
@@ -76,8 +76,8 @@ export function UpcomingEventsTable({ events }: { events: UpcomingEvent[] }) {
                 const hasDp = verifiedPaid > 0;
 
                 return (
-                  <tr key={ev.id} className="hover:bg-slate-50/80">
-                    <td className="px-3 py-3 font-semibold text-slate-900 whitespace-nowrap">
+                  <tr key={ev.id} className="hover:bg-stone-50/70">
+                    <td className="px-3 py-3 font-semibold text-stone-900 whitespace-nowrap">
                       {new Date(ev.event_date).toLocaleDateString("id-ID", {
                         day: "numeric",
                         month: "short",
@@ -85,46 +85,46 @@ export function UpcomingEventsTable({ events }: { events: UpcomingEvent[] }) {
                       })}
                     </td>
                     <td className="px-3 py-3">
-                      <div className="font-semibold text-slate-800">
+                      <div className="font-semibold text-stone-900">
                         {ev.client?.bride_name} & {ev.client?.groom_name}
                       </div>
-                      <div className="text-[11px] text-slate-400">{ev.client?.phone}</div>
+                      <div className="text-[11px] text-stone-600">{ev.client?.phone}</div>
                     </td>
                     <td className="px-3 py-3">
-                      <div className="text-slate-800 font-medium">
+                      <div className="text-stone-900 font-medium">
                         {ev.package?.name || "Custom"}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-stone-600">
                         {ev.venue_name || ev.location || "-"}
                       </div>
                     </td>
                     <td className="px-3 py-3">
                       <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
-                          statusColors[ev.status] || "bg-slate-100 text-slate-700"
+                        className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
+                          statusColors[ev.status] || "bg-stone-100 text-stone-800"
                         }`}
                       >
-                        {ev.status}
+                        {ev.status.replace("_", " ")}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-right">
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
                       {isPaidFull ? (
-                        <span className="text-green-700 font-semibold">Lunas</span>
+                        <span className="text-emerald-800 font-semibold">Lunas</span>
                       ) : hasDp ? (
-                        <span className="text-blue-700 font-semibold">DP Terbayar</span>
+                        <span className="text-stone-800 font-semibold">DP Terbayar</span>
                       ) : (
-                        <span className="text-amber-700 font-semibold">Belum Bayar</span>
+                        <span className="text-amber-800 font-semibold">Belum Bayar</span>
                       )}
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[11px] text-stone-600">
                         {formatIDR(BigInt(verifiedPaid))}
                       </div>
                     </td>
                     <td className="px-3 py-3 text-right whitespace-nowrap">
                       <Link
                         href={`/bookings/${ev.id}`}
-                        className="text-xs font-semibold text-blue-600 hover:underline"
+                        className="text-xs font-semibold text-rose-700 hover:underline py-1"
                       >
-                        Detail →
+                        Detail
                       </Link>
                     </td>
                   </tr>

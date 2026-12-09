@@ -2,26 +2,28 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-6 text-center">
-      <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-        WCC Studio Booking System
-      </h1>
-      <p className="mt-4 text-base text-slate-600 max-w-md">
-        Internal Management & Booking Portal untuk Wedding Content Creator.
-      </p>
-      <div className="mt-8 flex gap-4">
-        <Link
-          href="/booking"
-          className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500"
-        >
-          Form Booking Publik
-        </Link>
-        <Link
-          href="/login"
-          className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-        >
-          Masuk ke Dashboard
-        </Link>
+    <main className="flex min-h-screen flex-col items-center justify-center p-6 text-center bg-[#FAF8F5]">
+      <div className="max-w-lg space-y-4">
+        <h1 className="font-serif text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl">
+          WCC Studio Booking
+        </h1>
+        <p className="text-base text-stone-600 leading-relaxed">
+          Portal reservasi jadwal pernikahan untuk calon pengantin dan panel manajemen internal tim Wedding Content Creator.
+        </p>
+        <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <Link
+            href="/booking"
+            className="w-full sm:w-auto rounded-lg bg-rose-700 px-6 py-3 text-sm font-semibold text-white hover:bg-rose-800 transition"
+          >
+            Buka Form Booking Publik
+          </Link>
+          <Link
+            href="/login"
+            className="w-full sm:w-auto rounded-lg border border-stone-300 bg-white px-6 py-3 text-sm font-semibold text-stone-800 hover:bg-stone-100 transition"
+          >
+            Masuk ke Panel Studio
+          </Link>
+        </div>
       </div>
     </main>
   );

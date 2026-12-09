@@ -1,51 +1,70 @@
 import React from "react";
+import {
+  Wallet,
+  CalendarDays,
+  Clock,
+  Camera,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+
+type StatIconName = "wallet" | "calendar" | "clock" | "camera" | "shield" | "sparkles";
 
 interface StatCardProps {
   title: string;
   value: string;
   description?: string;
   trend?: string;
-  icon?: string;
-  color?: "blue" | "emerald" | "amber" | "indigo";
+  iconName?: StatIconName;
+  color?: "rose" | "emerald" | "amber" | "stone";
 }
+
+const iconMap = {
+  wallet: Wallet,
+  calendar: CalendarDays,
+  clock: Clock,
+  camera: Camera,
+  shield: ShieldCheck,
+  sparkles: Sparkles,
+};
 
 export function StatCard({
   title,
   value,
   description,
   trend,
-  icon,
-  color = "blue",
+  iconName,
+  color = "stone",
 }: StatCardProps) {
   const colorStyles = {
-    blue: "bg-blue-50 text-blue-600 border-blue-100",
-    emerald: "bg-emerald-50 text-emerald-600 border-emerald-100",
-    amber: "bg-amber-50 text-amber-600 border-amber-100",
-    indigo: "bg-indigo-50 text-indigo-600 border-indigo-100",
+    rose: "bg-rose-50 text-rose-700 border-rose-200",
+    emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    amber: "bg-amber-50 text-amber-800 border-amber-200",
+    stone: "bg-stone-100 text-stone-700 border-stone-200",
   };
 
+  const IconComponent = iconName ? iconMap[iconName] : null;
+
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-2">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
+    <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-stone-600 uppercase tracking-wide">
           {title}
         </span>
-        {icon && (
+        {IconComponent && (
           <span
-            className={`flex h-9 w-9 items-center justify-center rounded-xl border text-base ${colorStyles[color]}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${colorStyles[color]}`}
           >
-            {icon}
+            <IconComponent className="h-4 w-4" aria-hidden="true" />
           </span>
         )}
       </div>
 
-      <div className="text-2xl font-extrabold text-slate-900 tracking-tight">
-        {value}
-      </div>
+      <div className="text-2xl font-bold text-stone-900 tracking-tight">{value}</div>
 
       {(description || trend) && (
-        <div className="flex items-center gap-1.5 text-xs text-slate-500">
-          {trend && <span className="font-semibold text-emerald-600">{trend}</span>}
+        <div className="flex items-center gap-1.5 text-xs text-stone-600">
+          {trend && <span className="font-semibold text-emerald-700">{trend}</span>}
           {description && <span>{description}</span>}
         </div>
       )}

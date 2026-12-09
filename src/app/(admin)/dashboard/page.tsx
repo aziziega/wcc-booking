@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { CalendarDays, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { formatIDR } from "@/lib/currency";
 import { calculateDashboardMetrics, groupRevenueByMonth } from "@/lib/analytics";
@@ -8,7 +10,6 @@ import { UpcomingEventsTable } from "@/components/dashboard/upcoming-events-tabl
 export default async function DashboardPage() {
   const supabase = await createClient();
 
-  // 1. Ambil role user saat ini
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -21,15 +22,10 @@ export default async function DashboardPage() {
 
   const isOwner = profile?.role === "owner";
 
-  // 2. Ambil seluruh payment
-  const { data: payments } = await supabase
-    .from("payments")
-    .select("amount, status, paid_at, created_at");
-
-  // 3. Ambil data bookings
-  const { data: bookings } = await supabase
-    .from("bookings")
-    .select("id, total_price, status, event_date");
+  const [{ data: payments, error: payErr }, { data: bookings, error: bookErr }] = await Promise.all([
+    supabase.from("payments").select("amount, status, paid_at, created_at"),
+    supabase.from("bookings").select("id, total_price, status, event_date"),
+  ]);
 
   const totalBookingsCount = bookings?.length || 0;
   const totalContractValue = (bookings || []).reduce(
@@ -37,14 +33,12 @@ export default async function DashboardPage() {
     BigInt(0)
   );
 
-  // 4. Hitung metrik finansial riil
   const metrics = calculateDashboardMetrics(
     (payments as any) || [],
     totalBookingsCount,
     totalContractValue
   );
 
-  // 5. Hitung chart 6 bulan terakhir
   const revenueByMonth = groupRevenueByMonth((payments as any) || []);
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
   const now = new Date();
@@ -60,7 +54,6 @@ export default async function DashboardPage() {
     });
   }
 
-  // 6. Ambil 5 event pernikahan mendatang
   const today = new Date().toISOString().split("T")[0];
   const { data: upcomingEvents } = await supabase
     .from("bookings")
@@ -85,36 +78,66 @@ export default async function DashboardPage() {
       )
     `)
     .gte("event_date", today)
+    .neq("status", "cancelled")
     .order("event_date", { ascending: true })
     .limit(5);
 
+  const loadError = payErr?.message || bookErr?.message;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Selamat Datang, {profile?.full_name || "Tim WCC"} 👋
-        </h1>
-        <p className="text-sm text-slate-500">
-          Ringkasan operasional studio, kesehatan arus kas, dan agenda dokumentasi pernikahan.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-stone-900">
+            Selamat Datang, {profile?.full_name || "Tim WCC"}
+          </h1>
+          <p className="text-sm text-stone-600 mt-1">
+            Ringkasan operasional studio, arus kas terverifikasi, dan agenda pernikahan terdekat.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/calendar"
+            className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-xs font-semibold text-stone-800 hover:bg-stone-50"
+          >
+            <CalendarDays className="h-4 w-4 text-stone-600" aria-hidden="true" />
+            Lihat Kalender
+          </Link>
+          <Link
+            href="/bookings/new"
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-700 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-800 transition"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Tambah Booking
+          </Link>
+        </div>
       </div>
 
-      {/* Grid Kartu Metrik */}
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        >
+          Terjadi kendala saat mengambil data dashboard: {loadError}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {isOwner ? (
           <StatCard
             title="Total Pendapatan Riil"
             value={formatIDR(metrics.totalRevenue)}
             description={`${metrics.verifiedTransactionsCount} pembayaran verified`}
-            icon="💰"
+            iconName="wallet"
             color="emerald"
           />
         ) : (
           <StatCard
-            title="Kapasitas Slot Studio"
-            value="Siap Terima Jadwal"
-            description="Status operasional aktif"
-            icon="🛡️"
+            title="Kapasitas Operasional"
+            value="Aktif"
+            description="Siap menerima reservasi"
+            iconName="shield"
             color="emerald"
           />
         )}
@@ -123,8 +146,8 @@ export default async function DashboardPage() {
           title="Total Reservasi Booking"
           value={`${metrics.totalBookings} Event`}
           description="Seluruh agenda tersimpan"
-          icon="📅"
-          color="blue"
+          iconName="calendar"
+          color="rose"
         />
 
         {isOwner ? (
@@ -132,7 +155,7 @@ export default async function DashboardPage() {
             title="Sisa Tagihan Tertunda"
             value={formatIDR(metrics.outstandingBalance)}
             description="Tagihan pelunasan berjalan"
-            icon="⏳"
+            iconName="clock"
             color="amber"
           />
         ) : (
@@ -140,24 +163,22 @@ export default async function DashboardPage() {
             title="Event Mendatang"
             value={`${upcomingEvents?.length || 0} Acara`}
             description="Mulai dari hari ini"
-            icon="💍"
+            iconName="sparkles"
             color="amber"
           />
         )}
 
         <StatCard
-          title="Slot Aktif"
-          value={`${upcomingEvents?.length || 0} Terjadwal`}
-          description="Agenda siap diliput tim"
-          icon="🎥"
-          color="indigo"
+          title="Agenda Terjadwal"
+          value={`${upcomingEvents?.length || 0} Acara`}
+          description="Menunggu hari pelaksanaan"
+          iconName="camera"
+          color="stone"
         />
       </div>
 
-      {/* Grafik Pendapatan (Owner Only) */}
       {isOwner && <RevenueChart data={chartData} />}
 
-      {/* Tabel 5 Event Mendatang */}
       <UpcomingEventsTable events={(upcomingEvents as any) || []} />
     </div>
   );

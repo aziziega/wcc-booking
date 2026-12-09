@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { createInviteToken } from "@/lib/auth/invite-token";
 import { revalidatePath } from "next/cache";
 
 export async function updateStudioSettingsAction(formData: FormData) {
@@ -16,7 +17,7 @@ export async function updateStudioSettingsAction(formData: FormData) {
     return { success: false, error: "Nama studio wajib diisi." };
   }
 
-  const maxEventsPerDay = parseInt(maxEventsRaw || "2", 10) || 2;
+  const maxEventsPerDay = Math.min(Math.max(parseInt(maxEventsRaw || "2", 10) || 2, 1), 20);
 
   const { error } = await supabase
     .from("business_info")
@@ -34,44 +35,32 @@ export async function updateStudioSettingsAction(formData: FormData) {
   }
 
   revalidatePath("/settings");
+  revalidatePath("/booking");
   return { success: true };
 }
 
-/**
- * Buat link undangan staf sekali pakai
- */
-export async function createStaffInviteAction(formData: FormData) {
+export async function generateStaffInviteLinkAction(formData: FormData) {
   const email = formData.get("email")?.toString().trim();
   const fullName = formData.get("fullName")?.toString().trim();
-  const role = formData.get("role")?.toString() || "admin";
 
   if (!email || !fullName) {
-    return { success: false, error: "Nama dan email staf wajib diisi." };
+    return { success: false, error: "Nama lengkap dan email staf wajib diisi." };
   }
 
-  const adminClient = createAdminClient();
-
-  // Create or invite auth user
-  const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: fullName, role },
+  const token = createInviteToken({
+    email,
+    fullName,
+    role: "admin",
   });
 
-  if (error) {
-    return { success: false, error: error.message };
-  }
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const inviteUrl = `${baseUrl}/join?token=${encodeURIComponent(token)}`;
 
-  // Upsert profile as active admin
-  if (data?.user) {
-    await adminClient.from("profiles").upsert({
-      id: data.user.id,
-      full_name: fullName,
-      role: role as "owner" | "admin",
-      is_active: true,
-    });
-  }
-
-  revalidatePath("/settings");
-  return { success: true, message: "Undangan staf telah dibuat dan dikirim ke email." };
+  return {
+    success: true,
+    inviteUrl,
+    message: "Link aktivasi staf berlaku 24 jam dan siap disalin untuk dikirim ke staf.",
+  };
 }
 
 export async function toggleStaffStatusAction(userId: string, currentStatus: boolean) {

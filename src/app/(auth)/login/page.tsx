@@ -9,6 +9,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const redirectParam = searchParams.get("redirect") || "/dashboard";
   const messageParam = searchParams.get("message");
+  const errorParam = searchParams.get("error");
 
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -33,51 +34,92 @@ function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm border border-slate-200">
-      <div className="text-center mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Masuk ke Studio WCC</h1>
-        <p className="text-sm text-slate-500 mt-1">Internal Management Portal</p>
+    <div className="w-full max-w-md rounded-xl bg-white p-8 border border-stone-200">
+      <div className="mb-6">
+        <h1 className="font-serif text-2xl font-semibold text-stone-900">
+          Masuk ke Studio WCC
+        </h1>
+        <p className="text-sm text-stone-600 mt-1">Panel Manajemen Internal</p>
       </div>
 
       {messageParam === "setup-success" && (
-        <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700 border border-green-200">
-          Setup berhasil! Silakan masuk menggunakan akun Owner Anda.
+        <div
+          role="status"
+          className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 border border-emerald-200"
+        >
+          Setup berhasil. Silakan masuk menggunakan akun Owner Anda.
+        </div>
+      )}
+
+      {messageParam === "join-success" && (
+        <div
+          role="status"
+          className="mb-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 border border-emerald-200"
+        >
+          Akun staf berhasil diaktifkan. Silakan masuk menggunakan email dan password Anda.
+        </div>
+      )}
+
+      {errorParam === "inactive" && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 border border-red-200"
+        >
+          Akun Anda telah dinonaktifkan oleh Owner studio.
+        </div>
+      )}
+
+      {errorParam === "unconfigured" && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 border border-amber-200"
+        >
+          Database Supabase belum dikonfigurasi di `.env.local`. Isi URL dan API key Supabase Anda terlebih dahulu untuk membuka panel admin.
         </div>
       )}
 
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-200">
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 border border-red-200"
+        >
           {error}
         </div>
       )}
 
       <form onSubmit={handleLogin} className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+          <label htmlFor="login-email" className="block text-sm font-medium text-stone-700 mb-1">
+            Email
+          </label>
           <input
+            id="login-email"
             type="email"
             name="email"
             placeholder="nama@studio.com"
             required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+          <label htmlFor="login-password" className="block text-sm font-medium text-stone-700 mb-1">
+            Password
+          </label>
           <input
+            id="login-password"
             type="password"
             name="password"
-            placeholder="••••••••"
+            placeholder="Masukkan password"
             required
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
           />
         </div>
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white shadow hover:bg-blue-500 disabled:opacity-50"
+          className="w-full rounded-lg bg-rose-700 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50 transition"
         >
           {loading ? "Memverifikasi..." : "Masuk ke Dashboard"}
         </button>
@@ -88,10 +130,10 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 bg-slate-50">
-      <Suspense fallback={<div className="text-sm text-slate-500">Memuat formulir...</div>}>
+    <main className="flex min-h-screen items-center justify-center p-4 bg-[#FAF8F5]">
+      <Suspense fallback={<div className="text-sm text-stone-600">Memuat formulir...</div>}>
         <LoginForm />
       </Suspense>
-    </div>
+    </main>
   );
 }

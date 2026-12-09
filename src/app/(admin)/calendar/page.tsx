@@ -4,7 +4,7 @@ import { MonthlyCalendar } from "@/components/calendar/monthly-calendar";
 export default async function CalendarPage() {
   const supabase = await createClient();
 
-  const { data: bookings } = await supabase
+  const { data: bookings, error } = await supabase
     .from("bookings")
     .select(`
       id,
@@ -26,13 +26,25 @@ export default async function CalendarPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Kalender Peliputan Acara</h1>
-        <p className="text-sm text-slate-500">
-          Visualisasi jadwal kerja tim WCC, pantau ketersediaan slot studio, dan agenda pengantin.
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-stone-900">
+          Kalender Peliputan Acara
+        </h1>
+        <p className="text-sm text-stone-600 mt-1">
+          Pantau ketersediaan slot studio, status transaksi, dan jadwal kerja tim WCC.
         </p>
       </div>
 
-      <MonthlyCalendar bookings={(bookings as any) || []} />
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800 space-y-1"
+        >
+          <p className="font-semibold">Gagal memuat jadwal kalender</p>
+          <p className="text-xs text-red-700">{error.message}</p>
+        </div>
+      ) : (
+        <MonthlyCalendar bookings={(bookings as any) || []} />
+      )}
     </div>
   );
 }

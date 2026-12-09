@@ -26,83 +26,97 @@ export default function SetupPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 bg-slate-50">
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm border border-slate-200">
-        <div className="text-center mb-6">
-          <span className="inline-block rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700 mb-2">
-            First-Run Setup Wizard
-          </span>
-          <h1 className="text-2xl font-bold text-slate-900">Setup Studio & Akun Owner</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Buat akun pemilik studio pertama kali. Kunci akses ini bersifat privat.
+    <main className="flex min-h-screen items-center justify-center p-4 bg-[#FAF8F5]">
+      <div className="w-full max-w-md rounded-xl bg-white p-8 border border-stone-200">
+        <div className="mb-6">
+          <h1 className="font-serif text-2xl font-semibold text-stone-900">
+            Setup Studio & Akun Owner
+          </h1>
+          <p className="text-sm text-stone-600 mt-1">
+            Buat akun pemilik studio pertama kali. Halaman ini otomatis terkunci setelah akun owner dibuat.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-200">
+          <div
+            role="alert"
+            className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700 border border-red-200"
+          >
             {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nama Studio WCC</label>
+            <label htmlFor="setup-studio" className="block text-sm font-medium text-stone-700 mb-1">
+              Nama Studio WCC
+            </label>
             <input
+              id="setup-studio"
               type="text"
               name="studioName"
-              placeholder="Contoh: Kencana Wedding Cinema"
-              defaultValue="Kencana WCC Studio"
+              placeholder="Nama studio pernikahan Anda"
+              defaultValue="WCC Studio"
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Nama Lengkap Owner</label>
+            <label htmlFor="setup-fullname" className="block text-sm font-medium text-stone-700 mb-1">
+              Nama Lengkap Owner
+            </label>
             <input
+              id="setup-fullname"
               type="text"
               name="fullName"
-              placeholder="Nama Anda"
+              placeholder="Nama lengkap Anda"
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Email Pribadi Owner</label>
+            <label htmlFor="setup-email" className="block text-sm font-medium text-stone-700 mb-1">
+              Email Pribadi Owner
+            </label>
             <input
+              id="setup-email"
               type="email"
               name="email"
               placeholder="owner@studio.com"
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Password Rahasia</label>
+            <label htmlFor="setup-password" className="block text-sm font-medium text-stone-700 mb-1">
+              Password Rahasia
+            </label>
             <input
+              id="setup-password"
               type="password"
               name="password"
               placeholder="Minimal 8 karakter"
               minLength={8}
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm text-stone-900"
             />
-            <p className="text-xs text-slate-400 mt-1">
-              *Password ini hanya Anda yang mengetahui (Zero-Knowledge Architecture).
+            <p className="text-xs text-stone-600 mt-1">
+              Password hanya Anda yang mengetahui (Zero-Knowledge Architecture).
             </p>
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white shadow hover:bg-blue-500 disabled:opacity-50"
+            className="w-full rounded-lg bg-rose-700 py-2.5 text-sm font-semibold text-white hover:bg-rose-800 disabled:opacity-50 transition"
           >
             {loading ? "Menyiapkan Studio..." : "Selesaikan Setup & Aktifkan Studio"}
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
